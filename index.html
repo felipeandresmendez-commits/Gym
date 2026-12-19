@@ -292,7 +292,7 @@ html.wr-open,html.wr-open body{overflow:hidden}
 window.claude=window.claude||{use:async()=>null};
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 /* Aviso de versión nueva: compara esta versión con la publicada y ofrece actualizar sin cerrar la app */
-const APPV="gymlog-v19";
+const APPV="gymlog-v20";
 function updCheck(){try{fetch("sw.js",{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/const CACHE = "([^"]+)"/);if(m&&m[1]!==APPV&&!$("updbar")){const d=document.createElement("button");d.id="updbar";d.setAttribute("data-a","appupd");d.style.cssText="position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));z-index:50;max-width:520px;margin:0 auto;border:0;border-radius:12px;padding:14px;background:var(--blu);color:#fff;font:700 16px var(--fb);box-shadow:0 8px 24px rgba(0,0,0,.35)";d.textContent="Hay una versión nueva · Toca para actualizar";document.body.appendChild(d)}}).catch(()=>{})}catch(e){}}
 function appUpd(){const d=$("updbar");if(d)d.textContent="Actualizando…";const done=()=>location.reload();
   fetch("./index.html",{cache:"reload"}).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>caches.keys().then(ks=>Promise.all(ks.map(k=>caches.open(k).then(c=>Promise.all(["./","./index.html"].map(u=>c.put(u,new Response(b,{headers:{"Content-Type":"text/html; charset=utf-8"}}))))))))).then(()=>navigator.serviceWorker&&navigator.serviceWorker.getRegistration()).then(g=>g&&g.update()).catch(()=>{}).then(done,done)}
@@ -2502,18 +2502,36 @@ function wrOpen(){
   WR.el=e;document.documentElement.classList.add("wr-open");e.classList.add("on");wrMusic(true);wrDraw();
 }
 function wrClose(){wrMusic(false);const e=$("wr");if(e){e.classList.remove("on");e.innerHTML=""}document.documentElement.classList.remove("wr-open")}
-/* Música: archivo propio (wrapped-music.m4a). Parte con el toque que abre el Wrapped (requisito de iOS); si no existe, no se muestra el botón */
-const WRM={a:null,err:false};
+/* Música: "Upbeat loop" (mistermender, Freesound, CC0). Web Audio para repetir sin corte: 30 compases a 125 BPM = 57,6 s.
+   Parte con el toque que abre el Wrapped (requisito de iOS). En iPhone respeta el modo silencio. */
+const WRM={ctx:null,buf:null,src:null,g:null,err:false,ld:null},WR_LOOP=57.6;
 const wrMuted=()=>{try{return localStorage.getItem("wrMute")==="1"}catch(e){return false}};
-function wrMusic(on){
+function wrLoad(){
+  if(WRM.ld)return WRM.ld;
+  WRM.ld=fetch("wrapped-music.m4a").then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ok,ko)=>WRM.ctx.decodeAudioData(b,ok,ko))).then(buf=>(WRM.buf=buf))
+    .catch(()=>{WRM.err=true;WRM.ld=null;const x=document.querySelector(".wr-mu");if(x)x.remove();throw 0});
+  return WRM.ld;
+}
+function wrPlay(){
+  if(wrMuted()||WRM.err)return;
   try{
-    if(!on){if(WRM.a){WRM.a.pause();WRM.a.currentTime=0}return}
-    if(!WRM.a){const a=new Audio("wrapped-music.m4a");a.loop=true;a.preload="auto";a.volume=.6;a.addEventListener("error",()=>{WRM.err=true;const b=document.querySelector(".wr-mu");if(b)b.remove()});WRM.a=a}
-    if(!wrMuted()&&!WRM.err)WRM.a.play().catch(()=>{});
+    if(!WRM.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C){WRM.err=true;return}WRM.ctx=new C();WRM.g=WRM.ctx.createGain();WRM.g.gain.value=0;WRM.g.connect(WRM.ctx.destination)}
+    if(WRM.ctx.resume)WRM.ctx.resume();
+    if(WRM.src)return;
+    wrLoad().then(buf=>{
+      if(WRM.src||wrMuted()||!$("wr")||!$("wr").classList.contains("on"))return;
+      // El códec agrega unos ms de silencio al inicio: el loop parte donde empieza el sonido
+      const d=buf.getChannelData(0),lim=Math.min(d.length,Math.floor(buf.sampleRate*.3));let st=0;while(st<lim&&Math.abs(d[st])<.01)st++;
+      const s=WRM.ctx.createBufferSource();s.buffer=buf;s.loop=true;s.loopStart=st/buf.sampleRate;s.loopEnd=Math.min(buf.duration,s.loopStart+WR_LOOP);
+      const t=WRM.ctx.currentTime;WRM.g.gain.cancelScheduledValues(t);WRM.g.gain.setValueAtTime(0,t);WRM.g.gain.linearRampToValueAtTime(.55,t+1.2);
+      s.connect(WRM.g);s.start(0,s.loopStart);WRM.src=s;
+    }).catch(()=>{});
   }catch(e){}
 }
+function wrStop(){try{if(WRM.src){const s=WRM.src,t=WRM.ctx.currentTime;WRM.src=null;WRM.g.gain.cancelScheduledValues(t);WRM.g.gain.setValueAtTime(WRM.g.gain.value,t);WRM.g.gain.linearRampToValueAtTime(0,t+.35);s.stop(t+.4)}}catch(e){}}
+function wrMusic(on){if(on)wrPlay();else wrStop()}
 const WR_SND='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',WR_MUTE='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-document.addEventListener("visibilitychange",()=>{if(!WRM.a)return;if(document.hidden)WRM.a.pause();else if($("wr")&&$("wr").classList.contains("on")&&!wrMuted()&&!WRM.err)WRM.a.play().catch(()=>{})});
+document.addEventListener("visibilitychange",()=>{if(!WRM.ctx)return;try{if(document.hidden)WRM.ctx.suspend();else if($("wr")&&$("wr").classList.contains("on")&&!wrMuted())WRM.ctx.resume()}catch(e){}});
 function wrGo(i){if(i<0||i>=WR.sl.length)return;WR.i=i;wrDraw();if(WR.sl[i].fin)confetti()}
 function wrDraw(){
   const s=WR.sl[WR.i],n=WR.sl.length;
@@ -2522,7 +2540,7 @@ function wrDraw(){
 }
 function wrClick(e){
   const b=e.target.closest("[data-w]");if(!b)return;const a=b.dataset.w;
-  if(a==="x")wrClose();else if(a==="n")wrGo(WR.i+1);else if(a==="p")wrGo(WR.i-1);else if(a==="again")wrGo(0);else if(a==="share")wrShare();else if(a==="mute"){const m=!wrMuted();try{localStorage.setItem("wrMute",m?"1":"0")}catch(_){}if(m){if(WRM.a)WRM.a.pause()}else wrMusic(true);wrDraw()}
+  if(a==="x")wrClose();else if(a==="n")wrGo(WR.i+1);else if(a==="p")wrGo(WR.i-1);else if(a==="again")wrGo(0);else if(a==="share")wrShare();else if(a==="mute"){const m=!wrMuted();try{localStorage.setItem("wrMute",m?"1":"0")}catch(_){}if(m)wrStop();else wrPlay();wrDraw()}
 }
 document.addEventListener("click",e=>{if(e.target.closest("[data-wr]"))wrOpen()});
 document.addEventListener("keydown",e=>{if(!$("wr")||!$("wr").classList.contains("on"))return;if(e.key==="ArrowRight")wrGo(WR.i+1);else if(e.key==="ArrowLeft")wrGo(WR.i-1);else if(e.key==="Escape")wrClose()});
