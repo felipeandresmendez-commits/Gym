@@ -211,6 +211,10 @@ svg text{font-family:var(--fb)}
 #trot .btn{min-height:42px;padding:8px}#trot .btn.sm{min-height:38px}
 .tr-w.done{max-width:520px}.tr-ok{font-size:56px}
 }
+/* ===== Reloj ===== */
+.wt-r{margin:10px 0 12px;padding:12px 14px;border-radius:8px;background:var(--rais)}.wt-r b{display:block;font:800 20px var(--fd);text-transform:uppercase;letter-spacing:.02em}.wt-r span{display:block;color:var(--mut);font-size:13px;margin-top:3px}
+.wt-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.wt-g div{background:var(--rais);border-radius:8px;padding:10px 10px 8px}.wt-g b{display:block;font:800 24px/1 var(--fd)}.wt-g span{display:block;color:var(--mut);font-size:12px;margin-top:4px}
+.btn:disabled{opacity:.35}
 /* ===== Gym Wrapped ===== */
 .wr-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;margin:0 0 16px;padding:18px 18px 16px;border:0;border-radius:10px;background:#E2272B;color:#fff;text-align:left;font:600 15px var(--fb);background-image:radial-gradient(120% 140% at 100% 0%,rgba(255,255,255,.22),transparent 55%)}
 .wr-card .wr-ce{font:700 12px var(--fd);letter-spacing:.16em;text-transform:uppercase;opacity:.85}
@@ -292,7 +296,7 @@ html.wr-open,html.wr-open body{overflow:hidden}
 window.claude=window.claude||{use:async()=>null};
 if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 /* Aviso de versión nueva: compara esta versión con la publicada y ofrece actualizar sin cerrar la app */
-const APPV="gymlog-v20";
+const APPV="gymlog-v21";
 function updCheck(){try{fetch("sw.js",{cache:"no-store"}).then(r=>r.text()).then(t=>{const m=t.match(/const CACHE = "([^"]+)"/);if(m&&m[1]!==APPV&&!$("updbar")){const d=document.createElement("button");d.id="updbar";d.setAttribute("data-a","appupd");d.style.cssText="position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top,0px));z-index:50;max-width:520px;margin:0 auto;border:0;border-radius:12px;padding:14px;background:var(--blu);color:#fff;font:700 16px var(--fb);box-shadow:0 8px 24px rgba(0,0,0,.35)";d.textContent="Hay una versión nueva · Toca para actualizar";document.body.appendChild(d)}}).catch(()=>{})}catch(e){}}
 function appUpd(){const d=$("updbar");if(d)d.textContent="Actualizando…";const done=()=>location.reload();
   fetch("./index.html",{cache:"reload"}).then(r=>{if(!r.ok)throw 0;return r.blob()}).then(b=>caches.keys().then(ks=>Promise.all(ks.map(k=>caches.open(k).then(c=>Promise.all(["./","./index.html"].map(u=>c.put(u,new Response(b,{headers:{"Content-Type":"text/html; charset=utf-8"}}))))))))).then(()=>navigator.serviceWorker&&navigator.serviceWorker.getRegistration()).then(g=>g&&g.update()).catch(()=>{}).then(done,done)}
@@ -462,6 +466,7 @@ function mergeRemote(rd){
   S.delc=U2(S.delc,rd.delc);if(rd.base)S.base=Object.assign({},rd.base,S.base||{});S.cardio=add(S.cardio,rd.cardio,"id").filter(x=>!S.delc.includes(x.id));
   S.delp=U2(S.delp,rd.delp);S.plan=add(S.plan,rd.plan,"id").filter(x=>!S.delp.includes(x.id));
   S.delst=U2(S.delst,rd.delst);{const sm=new Map(S.steps.map(x=>[x.d,x]));(rd.steps||[]).forEach(r=>{const l=sm.get(r.d);if(!l||(r.u||0)>(l.u||0))sm.set(r.d,r)});S.steps=[...sm.values()].filter(x=>!S.delst.includes(x.d))}if(rd.stg&&!S.stg)S.stg=rd.stg;
+  if(rd.watch&&(!S.watch||(rd.watch.upd||0)>(S.watch.upd||0))){S.watch=rd.watch;rep=true}
   return rep||sig()!==before;
 }
 const MIGR=[
@@ -698,10 +703,40 @@ function weekCard(){
   return'<div class="card"><div class="eh" style="align-items:center"><div class="en">Tu semana</div><button class="tc" data-a="editprof">Cambiar</button></div><div class="mut">'+G.map(g=>GOALS[g].n).join(" + ")+' · '+p.days+' días</div><div class="wg">'+w.map((x,i)=>{const d=new Date(mon);d.setDate(mon.getDate()+i);const ok=done.includes(isoOf(d));return'<button class="wc'+(i===wd()?" td":"")+'"'+(x.t==="f"?' data-a="wf" data-k="'+x.f+'" data-s="'+x.st+'"':"")+'><span class="mut">'+WD[i]+'</span><b>'+(x.t==="f"?SH[x.f]:x.t==="c"?"Cardio":"Libre")+'</b>'+(x.t==="f"?'<span class="mut" style="font-size:10px">'+sn[x.st]+'</span>':'')+(ok?'<u>✓</u>':"")+'</button>'}).join("")+'</div><div style="line-height:1.5">Hoy: <b>'+(t.t==="f"?FN[t.f]+" · "+STN[t.st][0]:t.t==="c"?"cardio suave de 30–40 min":"descanso o caminata")+'</b></div><div class="mut" style="margin-top:6px">'+(G.length===1?GOALS[G[0]].t:"Combinas objetivos, así que alterno durante la semana días de fuerza, de músculo y de gasto de grasa. Los días libres pueden llevar cardio suave según tu objetivo.")+'</div></div>';
 }
 const f1=n=>n.toFixed(1).replace(".",",");
+/* ===== Datos del reloj (Garmin), importados con garmin_sync.py ===== */
+const WT_T={treadmill_running:"Trote en cinta",running:"Trote",indoor_cycling:"Bici indoor",cycling:"Ciclismo",walking:"Caminata",hiking:"Excursión",strength_training:"Fuerza",indoor_rowing:"Remo",elliptical:"Elíptica",swimming:"Natación",lap_swimming:"Natación"};
+function wtAvg(rows,k){const v=rows.map(r=>r[k]).filter(x=>typeof x==="number"&&x>0);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+function wtKgWk(){ // tendencia de peso (kg/semana) por regresión sobre los últimos 45 días
+  const B=S.body.filter(x=>x.w>0&&dd(iso(),x.d)<=45).sort((a,b)=>a.d<b.d?-1:1);if(B.length<3||dd(B[B.length-1].d,B[0].d)<14)return null;
+  const xs=B.map(x=>dd(x.d,B[0].d)),ys=B.map(x=>x.w),n=B.length,mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;
+  let sxy=0,sxx=0;xs.forEach((x,i)=>{sxy+=(x-mx)*(ys[i]-my);sxx+=(x-mx)*(x-mx)});return sxx?sxy/sxx*7:null}
+function watchCard(){
+  const W=S.watch;if(!W||!W.days||!W.days.length)return"";
+  const D=W.days,L=D[D.length-1],w7=D.slice(-7),w30=D.slice(-30),r0=n=>n==null?"–":Math.round(n).toLocaleString("es-CL");
+  const ld=D.slice().reverse().find(r=>r.sleepScore!=null||r.hrv!=null)||L;
+  // Recuperación con lo último que registró el reloj
+  let rc="Día normal",rw=[];const hrvOk=ld.hrv!=null&&ld.hrvLo!=null?ld.hrv>=ld.hrvLo:null;
+  if(ld.sleepScore!=null)rw.push("sueño "+ld.sleepScore+"/100");if(ld.hrv!=null)rw.push("HRV "+ld.hrv+(hrvOk===false?" (bajo tu rango)":""));if(ld.bbHi!=null)rw.push("Body Battery "+ld.bbHi);
+  if((ld.sleepScore!=null&&ld.sleepScore<50)||hrvOk===false||(ld.bbHi!=null&&ld.bbHi<40))rc="Mejor un día suave";
+  else if((ld.sleepScore==null||ld.sleepScore>=70)&&hrvOk!==false&&(ld.bbHi==null||ld.bbHi>=60))rc="Listo para entrenar fuerte";
+  const T=(v,l)=>'<div><b>'+v+'</b><span>'+l+'</span></div>';
+  const sl=wtAvg(w7,"sleep"),tdee=wtAvg(w30,"kcal"),kw=wtKgWk();
+  let def="";
+  if(tdee&&kw!=null){const eat=tdee+kw*7700/7,tg=tdee-0.5*7700/7;
+    def='<div class="mut" style="margin-top:12px;line-height:1.45">Gastas en promedio <b style="color:var(--tx)">'+r0(tdee)+' kcal/día</b>. Con tu tendencia de peso ('+(kw<=0?"−":"+")+f1(Math.abs(kw))+' kg/semana) estarías comiendo cerca de <b style="color:var(--tx)">'+r0(Math.round(eat/50)*50)+' kcal/día</b>. Para bajar 0,5 kg por semana: unas <b style="color:var(--tx)">'+r0(Math.round(tg/50)*50)+' kcal/día</b>. Es una estimación: el reloj puede sobrestimar el gasto.</div>'}
+  const z=W.zones||[],acts=(W.acts||[]).slice(-4).reverse();
+  return'<div class="card"><div class="eh" style="align-items:center"><div class="en">Tu reloj</div><span class="mut">'+esc(W.src||"Reloj")+' · al '+fd(W.to||L.d)+'</span></div>'+
+  '<div class="wt-r"><b>'+rc+'</b><span>'+(rw.length?rw.join(" · ")+" ("+fd(ld.d)+")":"Sin datos de sueño recientes")+'</span></div>'+
+  '<div class="wt-g">'+T(r0(wtAvg(w7,"steps")),"pasos al día")+T(r0(wtAvg(w7,"kcal")),"kcal al día")+T(r0(wtAvg(w7,"rhr")),"FC en reposo")+T(r0(wtAvg(w7,"hrv")),"HRV nocturna")+T(sl?Math.floor(sl/60)+" h "+String(Math.round(sl%60)).padStart(2,"0"):"–","de sueño")+T(r0(wtAvg(w7,"sleepScore")),"puntaje de sueño")+'</div>'+
+  '<div class="mut" style="font-size:12px;margin-top:6px">Promedios de los últimos 7 días. FC en reposo a 30 días: '+r0(wtAvg(w30,"rhr"))+' · HRV a 30 días: '+r0(wtAvg(w30,"hrv"))+'.</div>'+def+
+  (W.maxHR?'<div class="mut" style="margin-top:12px;line-height:1.45">FC máxima '+W.maxHR+(z.length===5?' · Zona 2 (cardio suave): <b style="color:var(--tx)">'+z[1]+'–'+(z[2]-1)+' lpm</b> · Zona 4: '+z[3]+'–'+(z[4]-1):"")+(W.fitAge?' · Edad física '+String(W.fitAge).replace(".",",")+(W.age?" (tienes "+W.age+")":""):"")+'</div>':'')+
+  (acts.length?'<div style="margin-top:12px">'+acts.map(a=>'<div style="display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid var(--bd)"><span>'+(WT_T[a.t]||String(a.t||"Actividad").replace(/_/g," "))+' <span class="mut">'+fd(a.d)+'</span></span><span class="mut">'+a.min+' min'+(a.kcal?' · '+Math.round(a.kcal)+' kcal':'')+(a.hr?' · '+Math.round(a.hr)+' lpm':'')+'</span></div>').join("")+'</div>':'')+
+  '<div class="mut" style="font-size:12px;margin-top:10px">Para actualizar: importa el archivo del reloj en Ajustes → Importar copia.</div></div>';
+}
 function body(){
   const B=S.body.slice().sort((a,b)=>a.d<b.d?-1:1),n=B.length;
   const avg=i=>{let t=0,c=0;for(let j=0;j<=i;j++)if(dd(B[i].d,B[j].d)<=6){t+=B[j].w;c++}return t/c};
-  let h='<div class="card"><div class="mut">Peso de hoy (kg)</div><div class="row" style="margin-top:6px"><input id="wi" inputmode="decimal" placeholder="Ej: 78,5"><button class="btn" style="flex:0 0 110px;padding:0" data-a="addw">Guardar</button></div></div>';
+  let h='<div class="card"><div class="mut">Peso de hoy (kg)</div><div class="row" style="margin-top:6px"><input id="wi" inputmode="decimal" placeholder="Ej: 78,5"><button class="btn" style="flex:0 0 110px;padding:0" data-a="addw">Guardar</button></div></div>'+watchCard();
   if(n){
     const av=B.map((x,i)=>avg(i)),last=B[n-1],a=av[n-1];let j=-1;
     B.forEach((x,i)=>{if(dd(last.d,x.d)>=7)j=i});
@@ -750,7 +785,7 @@ const GEAR='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" 
 let cfgOpen=false;
 function openCfg(keep){cfgOpen=true;const n=S.sessions.filter(q=>q.fin).length;$("shc").innerHTML='<div class="eh" style="align-items:center"><div class="en">Ajustes</div><button class="tc" data-a="close">Cerrar</button></div><div class="mut" style="margin-bottom:12px">'+(n?n+" entrenamientos guardados en este dispositivo.":"Aún no hay entrenamientos guardados en este dispositivo.")+'</div><div class="mut">Tu nombre</div><div class="fld"><input id="nmi" type="text" autocomplete="off" value="'+esc(S.name||"")+'" placeholder="Tu nombre" aria-label="Tu nombre"><button class="btn g sm" data-a="nmsave">Guardar</button></div><div class="mut">Color</div><div class="th2">'+THEMES.map(t=>'<button data-a="theme" data-k="'+t[0]+'" class="'+(curTheme()===t[0]?"on":"")+'"><i style="background:'+t[2]+'"></i>'+t[1]+'</button>').join("")+'</div><button class="btn" data-a="bkimp">Cargar entrenamientos desde archivo</button><div class="mut" style="margin:6px 0 16px">Elige un archivo de copia (.json), por ejemplo desde Archivos. Se une a lo que ya tienes y no borra nada.</div><button class="btn g" data-a="bkexp">Guardar copia de mis datos</button><button class="btn g" style="margin-top:8px" data-a="editprof">Cambiar objetivo</button><button class="btn g" style="margin-top:8px" data-a="tour">Ver la guía de uso</button>'+(S.sessions.length?'<button class="btn g" style="margin-top:8px;color:var(--red)" data-a="wipe">'+(cf==="wipe"?"¿Seguro? Toca de nuevo":"Borrar historial de entrenamientos")+'</button>'+(cf==="wipe"?'<div class="mut" style="margin-top:6px">Se borrarán '+S.sessions.length+' entrenamientos. Tu objetivo, peso, medidas y rutinas se mantienen.</div>':''):'')+'<input type="file" id="bkf" accept=".json,application/json" hidden><div class="mut" id="ex" style="margin-top:14px">Estado: <span id="sy">'+(syncTxt||"Guardado en este dispositivo")+'</span></div><div class="mut" style="margin-top:6px;font-size:12px">Ilustración del mapa muscular: Muscles-simplified.svg (Body-Heatmap-Repo). Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener" style="color:inherit">RepDB (repdb.co)</a>.</div>';if(!keep){tech=null;cancelAnimationFrame(raf)}$("sh").style.display="flex"}
 function bkExport(){S.lastBk=iso();persist();const f="gym-log-"+iso()+".json",blob=new Blob([JSON.stringify(S,null,2)],{type:"application/json"});try{const file=new File([blob],f,{type:"application/json"});if(navigator.canShare&&navigator.canShare({files:[file]})){navigator.share({files:[file],title:"Copia de Gym Log"}).catch(()=>{});return}}catch(e){}const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=f;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast("Copia exportada")}
-function bkImport(rd){rd=rd&&rd.data&&Array.isArray(rd.data.sessions)?rd.data:rd;if(!rd||!Array.isArray(rd.sessions))throw new Error("El archivo no es una copia de Gym Log");const n0=S.sessions.length;if((S.mig||0)<(rd.mig||0)){const ids=MIGR.map(m=>m.id);S.cr=S.cr.filter(x=>!ids.includes(x.id));S.mig=rd.mig}mergeRemote(rd);if(rd.prof&&!S.prof)S.prof=rd.prof;if(rd.tw&&!S.tw)S.tw=rd.tw;legacyNames();fixBases();regCustom();migR();persist();closeTech();toast("Importado: "+(S.sessions.length-n0)+" entrenamientos nuevos");render()}
+function bkImport(rd){rd=rd&&rd.data&&Array.isArray(rd.data.sessions)?rd.data:rd;if(!rd||!Array.isArray(rd.sessions))throw new Error("El archivo no es una copia de Gym Log");const n0=S.sessions.length;if((S.mig||0)<(rd.mig||0)){const ids=MIGR.map(m=>m.id);S.cr=S.cr.filter(x=>!ids.includes(x.id));S.mig=rd.mig}mergeRemote(rd);if(rd.prof&&!S.prof)S.prof=rd.prof;if(rd.tw&&!S.tw)S.tw=rd.tw;legacyNames();fixBases();regCustom();migR();persist();closeTech();toast(rd.watch&&!rd.sessions.length?"Datos del reloj actualizados":"Importado: "+(S.sessions.length-n0)+" entrenamientos nuevos");render()}
 function ajustes(){
   return'<div class="card" style="margin-top:12px"><div class="en">Ajustes</div><div class="row" style="margin-top:10px"><button class="btn g sm" data-a="editprof">Cambiar objetivo</button>'+(dls?'<button class="btn g sm" data-a="exp">Exportar datos</button>':'')+'</div><div class="row" style="margin-top:8px"><button class="btn g sm" data-a="bkexp">Exportar copia</button><button class="btn g sm" data-a="bkimp">Importar copia</button></div><input type="file" id="bkf" accept=".json,application/json" hidden>'+(S.sessions.length?'<button class="btn g sm" style="margin-top:8px;color:var(--red)" data-a="wipe">'+(cf==="wipe"?"¿Seguro? Toca de nuevo":"Borrar historial de entrenamientos")+'</button>'+(cf==="wipe"?'<div class="mut" style="margin-top:6px">Se borrarán '+S.sessions.length+' entrenamientos. Tu objetivo, peso, medidas y rutinas se mantienen.</div>':''):'')+'<div class="mut" id="ex" style="margin-top:8px">Versión 19-nov (v16) · Estado: <span id="sy">'+(syncTxt||"conectando…")+'</span></div><div class="mut" style="margin-top:4px;font-size:11px">Ilustración del mapa muscular: Muscles-simplified.svg (Body-Heatmap-Repo). Exercise data by <a href="https://repdb.co" target="_blank" rel="noopener" style="color:inherit">RepDB (repdb.co)</a>.</div></div>';
 }
@@ -792,7 +827,7 @@ function today(){
     const nxt=it.sets.find(q=>!q.ok)||it.sets[it.sets.length-1];
     h+=(noteEx===it.ex?'<div class="row" style="margin-top:10px"><input id="ntin" value="'+esc(S.notes[it.ex]||"")+'" placeholder="Ej: asiento en posición 4" style="text-align:left;padding:0 12px;font-weight:500"><button class="btn g sm" style="flex:0 0 96px" data-a="ntsave" data-e="'+it.ex+'">Guardar</button></div>':'')+
     '<div class="row" style="margin-top:10px;gap:6px">'+'<button class="btn g sm" data-a="addset" data-i="'+i+'">+ Serie</button>'+(it.sets.length>1?'<button class="btn g sm" data-a="rmset" data-i="'+i+'">− Serie</button>':'')+'<button class="btn g sm" data-a="mex" data-i="'+i+'">'+(moreEx===i?"Menos":"Más")+'</button></div>'+
-    (moreEx===i?'<div class="row" style="margin-top:6px;gap:6px">'+(it.sets.some(q=>q.ok)?'':'<button class="btn g sm" data-a="swap" data-i="'+i+'">Cambiar</button>')+'<button class="btn g sm" data-a="note" data-e="'+it.ex+'">Nota</button>'+(isPlt(it.ex)?'<button class="btn g sm" data-a="plates" data-e="'+it.ex+'" data-w="'+nxt.w+'">Discos</button>':'')+'<button class="btn g sm" data-a="rmex" data-i="'+i+'">Quitar</button></div>':'')+'</div>';
+    (moreEx===i?'<div class="row" style="margin-top:6px;gap:6px">'+(it.sets.some(q=>q.ok)?'':'<button class="btn g sm" data-a="swap" data-i="'+i+'">Cambiar</button>')+'<button class="btn g sm" data-a="note" data-e="'+it.ex+'">Nota</button>'+(isPlt(it.ex)?'<button class="btn g sm" data-a="plates" data-e="'+it.ex+'" data-w="'+nxt.w+'">Discos</button>':'')+'<button class="btn g sm" data-a="rmex" data-i="'+i+'">Quitar</button></div><div class="row" style="margin-top:6px;gap:6px"><button class="btn g sm" data-a="mvex" data-d="-1" data-i="'+i+'"'+(i===0?" disabled":"")+'>↑ Subir</button><button class="btn g sm" data-a="mvex" data-d="1" data-i="'+i+'"'+(i===a.items.length-1?" disabled":"")+'>↓ Bajar</button></div>':'')+'</div>';
   });
   return h+'<div class="card"><div class="en" style="font-size:17px;margin-bottom:8px">Agregar ejercicio</div><div class="row"><select id="ax" aria-label="Ejercicio">'+GR.map(g=>{const ks=Object.keys(EX).filter(k=>EX[k].g===g&&!a.items.some(it=>it.ex===k));return ks.length?'<optgroup label="'+g+'">'+ks.map(k=>'<option value="'+k+'">'+EX[k].n+'</option>').join("")+'</optgroup>':''}).join("")+'</select><button class="btn g" style="flex:0 0 96px;padding:0" data-a="addex">Agregar</button></div><button class="lnk" style="margin-top:10px" data-a="newex">¿No está? Crear ejercicio</button></div>'+'<button class="btn" data-a="fin">'+(cf==="fin"?"Quedan "+(tot-dn)+" sin marcar · Toca para terminar":"Terminar entrenamiento")+'</button><button class="btn g" style="margin-top:8px" data-a="cancel">'+(cf==="cancel"?"¿Seguro? Se borra esta sesión. Toca de nuevo":"Descartar sesión (la abrí por error)")+'</button>';
 }
@@ -2288,7 +2323,8 @@ function clickH(e){
   else if(a==="day"){cs=b.dataset.d;render()}
   else if(a==="mp"){cm.setMonth(cm.getMonth()-1);render()}
   else if(a==="mn"){cm.setMonth(cm.getMonth()+1);render()}
-  else if(a==="rmex"){ss.items.splice(i,1);persist();render()}
+  else if(a==="rmex"){ss.items.splice(i,1);moreEx=null;persist();render()}
+  else if(a==="mvex"){const k=i+(+b.dataset.d);if(k>=0&&k<ss.items.length){const x=ss.items.splice(i,1)[0];ss.items.splice(k,0,x);moreEx=k;fxI=null;persist();render();const c=document.querySelectorAll('[data-a="mex"]')[k];if(c)c.scrollIntoView({block:"center",behavior:"smooth"})}}
   else if(a==="start"){more=false;{const st=styOf(pick);{const AW=pick==="adapt"?buildAdaptiveWorkout():null;adaptR=AW?AW.R:null;const its=(AW?AW.ids:FL(pick)).map(id=>mk(id,st));adaptR=null;S.sessions.push({id:Date.now(),d:iso(),rt:pick,rn:AW?"Adaptativo · "+AW.name:FN[pick],st,fin:false,items:its})};psty=null};persist();render()}
   else if(a==="tech")openTech(b.dataset.e);
   else if(a==="close")closeTech();
@@ -2363,7 +2399,7 @@ function clickH(e){
   else if(a==="pset"){const e=b.dataset.e,v=num(b.dataset.w),ac=act();if(ac){const it=ac.items.find(x=>x.ex===e);if(it){it.sets.forEach(z=>{if(!z.ok)z.w=v});persist()}}closeTech();render()}
   else if(a==="ok"){const s=ss.items[i].sets[j];s.ok=!s.ok;if(s.ok)popK=i+"-"+j;fxI=i;persist();render();if(s.ok)rest(restFor(ss.items[i].ex,ss.st))}
   else if(a==="addset"){const st=ss.items[i].sets,l=st[st.length-1];st.push({w:l.w,r:l.r,ok:false});persist();render()}
-  else if(a==="addex"){ss.items.push(mk($("ax").value,ss.st));toast("Agregado: "+EX[$("ax").value].n.replace(/&amp;/g,"&"));persist();render()}
+  else if(a==="addex"){ss.items.push(mk($("ax").value,ss.st));moreEx=ss.items.length-1;toast("Agregado al final · usa ↑ Subir para moverlo");persist();render();const c=document.querySelectorAll('[data-a="mex"]')[moreEx];if(c)c.scrollIntoView({block:"center",behavior:"smooth"})}
   else if(a==="fin"){
     const done=ss.items.map(it=>({ex:it.ex,sets:it.sets.filter(q=>q.ok)})).filter(it=>it.sets.length);
     const pend=ss.items.reduce((t,it)=>t+it.sets.filter(q=>!q.ok).length,0);
